@@ -59,6 +59,13 @@ class EcsRegistry
         }
     }
 
+    // Return a list of entities with requested component type
+    template <class T>
+    std::vector<Entity>& getEntities()
+    {
+        return getStorage<T>().getEntities();
+    }
+
     template <class T>
     void removeComponent(Entity e)
     {

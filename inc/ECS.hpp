@@ -10,12 +10,14 @@
 #include <vector>
 #include <array>
 #include <typeinfo>
+#include <utility>
 
 enum Components
 {
     TRANSFORM,
     SPRITE,
-    MOVEMENT,
+    TILE_MOVEMENT,
+    PLAYER_INPUT,
     MAX_COMPONENTS,
 };
 
@@ -204,6 +206,8 @@ class ComponentStorage : public ComponentBase
         }
     }
 
+    std::vector<Entity>& getEntities() { return mEntities; }
+
     bool contains(Entity e) override
     {
         auto iter = mEntityMap.find(e);
@@ -217,6 +221,8 @@ class ComponentStorage : public ComponentBase
         mEntityMap.clear();
     }
 
+    std::vector<Component>& getComponents() { return mComponents; }
+
     std::size_t size() const { return mComponents.size(); }
 
   private:
@@ -228,6 +234,45 @@ class ComponentStorage : public ComponentBase
     std::vector<Component> mComponents;
     std::vector<Entity> mEntities;
     std::unordered_map<Entity::EntityType, ComponentIdx> mEntityMap;
+};
+
+template <typename Event>
+class EventStorage
+{
+  public:
+    EventStorage() { mEvents.reserve(INIT_SIZE); }
+
+    template <typename... Args>
+    Event& emit(Args&&... args)
+    {
+        if (mEvents.size() == mEvents.capacity())
+            mEvents.reserve(mEvents.empty() ? 1 : mEvents.size() * SIZE_MULTIPLIER);
+
+        return mEvents.emplace_back(std::forward<Args>(args)...);
+    }
+
+    template <typename Handler>
+    void consume(Handler&& handler)
+    {
+        for (Event& event : mEvents)
+            handler(event);
+        mEvents.clear();
+    }
+
+    void clear() noexcept { mEvents.clear(); }
+    std::size_t size() const noexcept { return mEvents.size(); }
+    bool empty() const noexcept { return mEvents.empty(); }
+
+    Event* begin() noexcept { return mEvents.data(); }
+    Event* end() noexcept { return mEvents.data() + mEvents.size(); }
+    const Event* begin() const noexcept { return mEvents.data(); }
+    const Event* end() const noexcept { return mEvents.data() + mEvents.size(); }
+
+  private:
+    static constexpr std::size_t INIT_SIZE = 64;
+    static constexpr std::size_t SIZE_MULTIPLIER = 2;
+
+    std::vector<Event> mEvents;
 };
 
 /*class ComponentManager

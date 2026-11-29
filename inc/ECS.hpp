@@ -11,15 +11,7 @@
 #include <array>
 #include <typeinfo>
 #include <utility>
-
-enum Components
-{
-    TRANSFORM,
-    SPRITE,
-    TILE_MOVEMENT,
-    PLAYER_INPUT,
-    MAX_COMPONENTS,
-};
+#include "ComponentsEnum.hpp"
 
 template <class T>
 struct GetTypeName

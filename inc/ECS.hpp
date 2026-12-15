@@ -11,6 +11,7 @@
 #include <array>
 #include <typeinfo>
 #include <utility>
+#include <sigc++/sigc++.h>
 #include "ComponentsEnum.hpp"
 
 template <class T>
@@ -149,6 +150,8 @@ class ComponentStorage : public ComponentBase
 {
 
   public:
+    using ComponentChangeSignal = sigc::signal<void(Entity, Component&, bool)>;
+
     ComponentStorage()
     {
         mComponents.reserve(INIT_SIZE);
@@ -168,10 +171,12 @@ class ComponentStorage : public ComponentBase
             mEntities.reserve(newCapacity);
         }
         mEntityMap[e] = mComponents.size();
-        mComponents.emplace_back(std::forward<Args>(args)...);
+        Component& component = mComponents.emplace_back(std::forward<Args>(args)...);
         mEntities.emplace_back(e);
 
-        return mComponents.back();
+        mComponentChangeSignal.emit(e, component, true);
+
+        return component;
     }
 
     Component& insert(Entity e, Component& c) { return add(e, std::move(c)); }
@@ -187,6 +192,9 @@ class ComponentStorage : public ComponentBase
         if (contains(e))
         {
             auto c_id = mEntityMap[e];
+            Component& component = mComponents[c_id];
+
+            mComponentChangeSignal.emit(e, component, false);
 
             mComponents[c_id] = std::move(mComponents.back());
 
@@ -217,6 +225,8 @@ class ComponentStorage : public ComponentBase
 
     std::size_t size() const { return mComponents.size(); }
 
+    ComponentChangeSignal& componentChangeSignal() { return mComponentChangeSignal; }
+
   private:
     static constexpr uint32_t INIT_SIZE = 100;                 ///< Initialize size of the vector
     static constexpr uint32_t SIZE_MULTIPLIER = 2;             //< Double the size of the vector
@@ -226,6 +236,7 @@ class ComponentStorage : public ComponentBase
     std::vector<Component> mComponents;
     std::vector<Entity> mEntities;
     std::unordered_map<Entity::EntityType, ComponentIdx> mEntityMap;
+    ComponentChangeSignal mComponentChangeSignal;
 };
 
 template <typename Event>

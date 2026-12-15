@@ -13,8 +13,16 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(CTest)
 
+set(SIGCXX_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libsigcplusplus")
+set(SIGCXX_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/libsigcplusplus")
+if(NOT EXISTS "${SIGCXX_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "libsigc++ submodule not found at ${SIGCXX_SOURCE_DIR}")
+endif()
+add_subdirectory("${SIGCXX_SOURCE_DIR}" "${SIGCXX_BINARY_DIR}" EXCLUDE_FROM_ALL)
+
 add_library(ecs_core STATIC ./ECSComponentSetup.cpp)
-target_include_directories(ecs_core PUBLIC ./inc ./)
+target_include_directories(ecs_core PUBLIC ./inc ./ "${SIGCXX_SOURCE_DIR}" "${SIGCXX_BINARY_DIR}")
+target_link_libraries(ecs_core PUBLIC sigc-3.0)
 
 # Create your game executable target as usual
 add_executable(${PROJECT_NAME} main.cpp 

@@ -19,6 +19,85 @@ TEST(ComponentStorageTest, AddsAndRetrievesComponent)
     EXPECT_EQ(2.0f, storage.get(entity).acceleration);
 }
 
+TEST(ComponentStorageTest, AddEmitsComponentChangeSignal)
+{
+    EntityManager manager;
+    ComponentStorage<Movement> storage;
+    Entity entity = manager.createEntity();
+
+    bool emitted = false;
+    bool wasAdded = false;
+    bool containedDuringSignal = false;
+    Entity emittedEntity;
+    Movement* emittedComponent = nullptr;
+
+    storage.componentChangeSignal().connect(
+        [&](Entity changedEntity, Movement& component, bool added)
+        {
+            emitted = true;
+            wasAdded = added;
+            emittedEntity = changedEntity;
+            emittedComponent = &component;
+            containedDuringSignal = storage.contains(changedEntity);
+        });
+
+    Movement& added = storage.add(entity, Movement{ 1.0f, 2.0f });
+
+    EXPECT_TRUE(emitted);
+    EXPECT_TRUE(wasAdded);
+    EXPECT_EQ(entity, emittedEntity);
+    EXPECT_EQ(&added, emittedComponent);
+    EXPECT_TRUE(containedDuringSignal);
+    EXPECT_EQ(2.0f, emittedComponent->acceleration);
+}
+
+TEST(ComponentStorageTest, RemoveEmitsComponentChangeSignalBeforeRemoval)
+{
+    EntityManager manager;
+    ComponentStorage<Movement> storage;
+    Entity entity = manager.createEntity();
+    storage.add(entity, Movement{ 3.0f, 4.0f });
+
+    bool emitted = false;
+    bool wasAdded = true;
+    bool containedDuringSignal = false;
+    Entity emittedEntity;
+    Movement* emittedComponent = nullptr;
+
+    storage.componentChangeSignal().connect(
+        [&](Entity changedEntity, Movement& component, bool added)
+        {
+            emitted = true;
+            wasAdded = added;
+            emittedEntity = changedEntity;
+            emittedComponent = &component;
+            containedDuringSignal = storage.contains(changedEntity);
+        });
+
+    storage.remove(entity);
+
+    EXPECT_TRUE(emitted);
+    EXPECT_FALSE(wasAdded);
+    EXPECT_EQ(entity, emittedEntity);
+    EXPECT_TRUE(containedDuringSignal);
+    EXPECT_FALSE(storage.contains(entity));
+    EXPECT_EQ(3.0f, emittedComponent->velocity);
+}
+
+TEST(ComponentStorageTest, RemoveMissingComponentDoesNotEmit)
+{
+    EntityManager manager;
+    ComponentStorage<Movement> storage;
+    Entity entity = manager.createEntity();
+    int emissions = 0;
+
+    storage.componentChangeSignal().connect([&](Entity, Movement&, bool) { ++emissions; });
+
+    storage.remove(entity);
+
+    EXPECT_EQ(0, emissions);
+}
+
 TEST(ComponentStorageTest, InsertsComponentByMove)
 {
     EntityManager manager;
